@@ -1,0 +1,7 @@
+{
+  "syntax": "PASS",
+  "configured_stage_paths": "PASS",
+  "stage_count": 8,
+  "full_training_test": "NOT RUN",
+  "portable_package_UI_test": "not browser-tested; existing local UI service was reachable"
+}

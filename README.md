@@ -79,4 +79,3 @@ git commit -m "Add local reconstruction console and adapters"
 - https://github.com/facebookresearch/pytorch3d
 - https://github.com/NVlabs/nvdiffrast
 - FA-HDTSDF：以用户最新源包的授权为准。
-
