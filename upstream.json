@@ -3,6 +3,7 @@
     "url": "https://github.com/prajwalcr/2d-sugar.git",
     "commit": "e62770ec6ab50076ebb6c0e3b4ac39f777f14d27"
   },
-  "vggt": "https://github.com/facebookresearch/vggt",
-  "FA-HDTSDF": "Use only your latest dot-updated source, supplied separately"
+  "FA-HDTSDF": "Use only your latest dot-updated source, supplied separately",
+  "Metric3D": "https://github.com/YvanYin/Metric3D",
+  "COLMAP": "https://github.com/colmap/colmap"
 }

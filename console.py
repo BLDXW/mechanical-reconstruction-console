@@ -3,24 +3,23 @@ from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from pathlib import Path
 import json,subprocess,threading,time,os,sys,uuid
 BASE=Path(__file__).resolve().parent
-from settings import ROOT, ENV, PORT, CONFIG
+from settings import ROOT,ENV
 REPO=ROOT/'2d-sugar'
 LOCK=threading.Lock();STATE={'running':False,'steps':[],'log':'','error':''};PROC=None
-LABELS=['环境检查','VGGT场景','VGGT先验','2D训练','渲染到FA','FA融合','网格颜色','SuGaR精化']
+LABELS=['环境检查','COLMAP场景','Metric3D先验','2D训练','渲染到FA','FA融合','网格颜色','SuGaR精化']
 def plan(c):
  w=Path(c['workspace']).resolve()
- if not str(w).isascii() or w.drive.upper()!=CONFIG.get('work_drive','E:').upper() or len(w.parts)<2:raise ValueError('工作目录须为E盘英文子目录')
+ if not str(w).isascii() or w.drive.upper()!='E:' or len(w.parts)<2:raise ValueError('工作目录须为E盘英文子目录')
  n=int(c['iterations']);v=float(c['voxel']);size=int(c['size'])
- if not 2<=int(c.get('refine',2))<=30000:raise ValueError('refine iterations must be 2..30000')
  if not 2<=n<=30000 or not .0001<=v<=1 or size not in (224,336,448):raise ValueError('参数超出允许范围')
  photo=Path(c['photos']).resolve()
  if not photo.is_dir():raise ValueError('照片目录不存在')
  sid=c.get('run','').strip()
  if not sid or any(ch not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-' for ch in sid):raise ValueError('运行名称只允许英文、数字、_、-')
  run=w/sid;scene=run/'scene';model=run/'model';frames=run/'frames';fa=run/'fa';colored=fa/'colored.ply';refined=run/'refined'
- G=str(ENV/'geometry/python.exe');S=str(ENV/'sugar/python.exe');V=str(ENV/'surfel/python.exe')
+ G=str(ENV/'geometry/python.exe');S=str(ENV/'sugar/python.exe')
  def pos(p):return p.as_posix()
- steps=[([G,BASE/'run.py','check'],BASE),([V,BASE/'vggt_export.py','--images',photo,'--output',scene,'--size',size],BASE),([G,BASE/'prepare_vggt_priors.py','--scene',scene],BASE),([S,REPO/'gaussian_splatting_2d/train.py','-s',scene,'-m',model,'--iterations',n,'--save_iterations',n,'--test_iterations','-1','-r','1','--initialization_prior','monocular_depth_normal'],REPO),([S,BASE/'render_to_fa.py','-s',pos(scene)+'/', '-m',pos(model)+'/', '--iteration',n,'--output',frames],BASE),([G,'-m','fa_hdtsdf','fuse','--input',frames,'--output',fa,'--voxel-size',v,'--truncation',v*3,'--max-blocks',3000,'--feature-mode','none'],BASE),([S,BASE/'color_fa_mesh.py','--mesh',fa/'hybrid.ply','--points',scene/'sparse/0/points3D.ply','--output',colored],BASE),([S,REPO/'train_sugar.py','-s',pos(scene)+'/', '-c',pos(model)+'/', '-i',n,'-m',pos(colored),'-o',pos(refined)+'/', '-f',int(c.get('refine',2)),'-t','False','--postprocess_iterations','0','--export_ply','False'],REPO)]
+ steps=[([G,BASE/'run.py','check'],BASE),([G,BASE/'colmap_scene.py','--images',photo,'--output',scene],BASE),([S,BASE/'metric3d_priors.py','--scene',scene],BASE),([S,REPO/'gaussian_splatting_2d/train.py','-s',scene,'-m',model,'--iterations',n,'--save_iterations',n,'--test_iterations','-1','-r','1','--initialization_prior','monocular_depth_normal'],REPO),([S,BASE/'render_to_fa.py','-s',pos(scene)+'/', '-m',pos(model)+'/', '--iteration',n,'--output',frames],BASE),([G,'-m','fa_hdtsdf','fuse','--input',frames,'--output',fa,'--voxel-size',v,'--truncation',v*3,'--max-blocks',3000,'--feature-mode','none'],BASE),([S,BASE/'color_fa_mesh.py','--mesh',fa/'hybrid.ply','--points',scene/'sparse/0/points3D.ply','--output',colored],BASE),([S,REPO/'train_sugar.py','-s',pos(scene)+'/', '-c',pos(model)+'/', '-i',n,'-m',pos(colored),'-o',pos(refined)+'/', '-f',int(c.get('refine',2)),'-t','False','--postprocess_iterations','0','--export_ply','False'],REPO)]
  return run,steps
 
 def worker(c,chosen):
@@ -64,7 +63,7 @@ class Handler(BaseHTTPRequestHandler):
   self.send_response(200);self.send_header('Content-Type',typ);self.end_headers();self.wfile.write(data)
  def do_POST(self):
   try:
-   if self.headers.get('Origin') not in (None,f'http://127.0.0.1:{PORT}'):raise ValueError('仅接受本机页面请求')
+   if self.headers.get('Origin') not in (None,'http://127.0.0.1:8765'):raise ValueError('仅接受本机页面请求')
    if self.headers.get('Content-Type')!='application/json':raise ValueError('JSON required')
    c=json.loads(self.rfile.read(min(int(self.headers['Content-Length']),16384)))
    if self.path=='/start':
@@ -83,6 +82,5 @@ class Handler(BaseHTTPRequestHandler):
   except Exception as e:data=json.dumps({'error':str(e)},ensure_ascii=False).encode();self.send_response(400)
   self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(data)
 if __name__=='__main__':
- print(f'http://127.0.0.1:{PORT}',flush=True)
- ThreadingHTTPServer(('127.0.0.1',PORT),Handler).serve_forever()
-
+ print('http://127.0.0.1:8765',flush=True)
+ ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()

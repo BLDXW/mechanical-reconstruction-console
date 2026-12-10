@@ -1,12 +1,12 @@
 import argparse, pathlib, subprocess, os, sys
 from settings import ROOT
-ENV=pathlib.Path(r'E:\Miniforge3\envs')
+from settings import ENV
 REPO=ROOT/'2d-sugar'
 def run(cmd,cwd=None):
  print(subprocess.list2cmdline([str(x) for x in cmd]),flush=True)
  subprocess.run([str(x) for x in cmd],cwd=cwd,check=True)
 p=argparse.ArgumentParser(description='Local reconstruction stage launcher; no automatic prior substitution.')
-p.add_argument('stage',choices=['check','train2d','mesh','refine','fa','fa-test','vggt-test'])
+p.add_argument('stage',choices=['check','train2d','mesh','refine','fa','fa-test'])
 p.add_argument('--scene',type=pathlib.Path)
 p.add_argument('--model',type=pathlib.Path)
 p.add_argument('--mesh',type=pathlib.Path)
@@ -28,7 +28,7 @@ if a.stage=='check':
 elif a.stage=='train2d':
  need('scene','model')
  if not (a.scene/'images').is_dir() or not (a.scene/'sparse/0').is_dir():p.error('scene must contain images/ and sparse/0/ (COLMAP)')
- if a.priors and not (a.scene/'vggt_prior_manifest.json').exists():p.error('run prepare_vggt_priors.py first; external priors require separate verification')
+ if a.priors and not (a.scene/'metric3d_prior_manifest.json').exists():p.error('run metric3d_priors.py first')
  if a.model.exists() and any(a.model.iterdir()):p.error('model output must be new/empty to avoid overwriting')
  run([py,REPO/'gaussian_splatting_2d/train.py','-s',a.scene.resolve(),'-m',a.model.resolve(),'--iterations',a.iterations,'--save_iterations',a.iterations,'--test_iterations','-1','-r','4','--initialization_prior','monocular_depth_normal' if a.priors else ''],REPO)
 elif a.stage=='mesh':
@@ -44,7 +44,3 @@ elif a.stage=='fa':
  run([ENV/'geometry/python.exe','-m','fa_hdtsdf','fuse','--input',a.frames.resolve(),'--output',a.output.resolve(),'--voxel-size',a.voxel_size,'--truncation',a.voxel_size*3])
 elif a.stage=='fa-test':
  run([ENV/'geometry/python.exe','-m','unittest','discover','-s','fa_hdtsdf/tests','-q'],ROOT/'FA_HDTSDF_v0.3_rim')
-elif a.stage=='vggt-test':
- p.error('Use vggt_export.py with your own images; private local smoke script is not distributed')
-
-
