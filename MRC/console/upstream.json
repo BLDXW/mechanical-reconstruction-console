@@ -1,0 +1,9 @@
+{
+  "2d-sugar": {
+    "url": "https://github.com/prajwalcr/2d-sugar.git",
+    "commit": "e62770ec6ab50076ebb6c0e3b4ac39f777f14d27"
+  },
+  "FA": "OG-CAD/ogcad/fa_local 0.4.1-local",
+  "Metric3D": "https://github.com/YvanYin/Metric3D",
+  "COLMAP": "https://github.com/colmap/colmap"
+}

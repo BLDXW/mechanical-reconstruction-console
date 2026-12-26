@@ -1,0 +1,72 @@
+--- a/gaussian_splatting_2d/scene/dataset_readers.py
++++ b/gaussian_splatting_2d/scene/dataset_readers.py
+@@ -138,10 +138,10 @@
+         world_normal_map = None
+         if os.path.exists(normal_path):
+             normal_map = np.load(normal_path)
+-            normal_map = normal_map / np.linalg.norm(normal_map, axis=2, keepdims=True)
++            normal_map = normal_map / np.maximum(np.linalg.norm(normal_map, axis=2, keepdims=True), 1e-8)
+ 
+             world_normal_map = transform_normal_map_to_world(normal_map, R)
+-            world_normal_map = world_normal_map / np.linalg.norm(world_normal_map, axis=2, keepdims=True)
++            world_normal_map = world_normal_map / np.maximum(np.linalg.norm(world_normal_map, axis=2, keepdims=True), 1e-8)
+ 
+         cam_info = CameraInfo(uid=uid, R=R, T=T, FovY=FovY, FovX=FovX, image=image, image_id=extr.id,
+                               image_path=image_path, image_name=image_name, width=width, height=height,
+@@ -253,6 +253,8 @@
+                 # Take floor of pixel coordinate (approximation for simplicity)
+                 prior_depth = cam_info.depth_map[int(v), int(u)]
+ 
++                if not np.isfinite(prior_depth) or prior_depth <= 0:
++                    continue
+                 scale = camera_coord[2] / prior_depth
+                 if image_id in image_depth_scale_map:
+                     image_depth_scale_map[image_id]["scales"].append(scale)
+--- a/gaussian_splatting_2d/scene/point_generator.py
++++ b/gaussian_splatting_2d/scene/point_generator.py
+@@ -33,6 +33,8 @@
+         normal = cam_info.world_normal_map[ys, xs, :]
+         depth = cam_info.depth_map[ys, xs]
+ 
++        valid = np.isfinite(depth) & (depth > 0) & (np.linalg.norm(normal, axis=-1) > 0.5)
++        xs, ys, rgb, normal, depth = xs[valid], ys[valid], rgb[valid], normal[valid], depth[valid]
+         depth = depth * image_depth_scale_map[cam_info.image_id]["estimated_scale"]
+ 
+         camera_coords = np.stack([(xs - cx) / fx * depth, (ys - cy) / fy * depth, depth], axis=0)
+--- a/gaussian_splatting_2d/utils/camera_utils.py
++++ b/gaussian_splatting_2d/utils/camera_utils.py
+@@ -53,7 +53,7 @@
+         resized_world_normal_map = None
+     else:
+         resized_world_normal_map = resize_image(np.transpose(cam_info.world_normal_map, (2, 0, 1)), [resolution[1], resolution[0]])
+-        resized_world_normal_map = resized_world_normal_map / np.linalg.norm(resized_world_normal_map, axis=0, keepdims=True)
++        resized_world_normal_map = resized_world_normal_map / np.maximum(np.linalg.norm(resized_world_normal_map, axis=0, keepdims=True), 1e-8)
+ 
+     return Camera(colmap_id=cam_info.uid, R=cam_info.R, T=cam_info.T, 
+                   FoVx=cam_info.FovX, FoVy=cam_info.FovY, 
+--- a/gaussian_splatting_2d/train.py
++++ b/gaussian_splatting_2d/train.py
+@@ -73,7 +73,7 @@
+ 
+         world_normal_map = None
+         if viewpoint_cam.world_normal_map is not None:
+-            world_normal_map = torch.from_numpy(viewpoint_cam.world_normal_map).to(args.data_device)
++            world_normal_map = torch.from_numpy(viewpoint_cam.world_normal_map).to(viewpoint_cam.world_view_transform.device)
+ 
+         render_pkg = render(viewpoint_cam, gaussians, pipe, background)
+         image, viewspace_point_tensor, visibility_filter, radii = render_pkg["render"], render_pkg["viewspace_points"], render_pkg["visibility_filter"], render_pkg["radii"]
+@@ -97,7 +97,8 @@
+         if world_normal_map is not None:
+             normal_prior_error = (1 - (rend_normal * world_normal_map).sum(dim=0))[None]
+             # normal_prior_loss = (0.1 - (iteration / opt.iterations) * 0.06) * normal_prior_error.mean()
+-            normal_prior_loss = opt.lambda_normal_prior * normal_prior_error.mean()
++            prior_valid = (world_normal_map.square().sum(dim=0) > 0.5)[None]
++            normal_prior_loss = opt.lambda_normal_prior * (normal_prior_error * prior_valid).sum() / prior_valid.sum().clamp_min(1)
+ 
+         dist_loss = lambda_dist * (rend_dist).mean()
+ 
+@@ -303,3 +304,4 @@
+ 
+     # All done
+     print("\nTraining complete.")
++

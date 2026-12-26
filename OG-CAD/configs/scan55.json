@@ -1,0 +1,41 @@
+{
+  "vggt": "../vggt-main",
+  "sugar": "../2d-sugar-main",
+  "checkpoint": "../model.pt",
+  "images": "data/part/images",
+  "run": "runs/scan55",
+  "iterations": 30000,
+  "refine_iterations": 8000,
+  "millimeters_per_unit": 1.0,
+  "sharp_angle": 35,
+  "sharp_weight": 0.02,
+  "normal_weight": 0.1,
+  "normal_prior_weight": 0.1,
+  "curve_tolerance": 0.002,
+  "fusion": {
+    "voxel_size": 0.004,
+    "truncation": 0.02,
+    "depth_trunc": 3.0,
+    "max_candidates": 2048,
+    "max_vcm_points": 12000,
+    "vcm_samples": 4096
+  },
+  "python": {
+    "cpu": "../MRC/envs/sugar/python.exe",
+    "sugar": "../MRC/envs/sugar/python.exe",
+    "vggt": "../MRC/envs/sugar/python.exe",
+    "colmap": "../MRC/envs/geometry/Scripts/python.exe"
+  },
+  "metric_root": "../MRC",
+  "mode": "joint",
+  "source": "checkpoint",
+  "metric_sugar": "../MRC/2d-sugar",
+  "views": 49,
+  "resolution": 2,
+  "scan": 55,
+  "scene": "data/dtu/scan55/scene",
+  "model": "data/dtu/scan55/gaussians",
+  "evaluate": true,
+  "dtu": "data/dtu",
+  "gt": "data/Offical_DTU_Dataset"
+}
